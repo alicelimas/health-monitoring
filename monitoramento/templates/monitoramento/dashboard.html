@@ -1,0 +1,188 @@
+{% extends 'monitoramento/base.html' %}
+{% block title %}Dashboard - Monitoramento de Saúde{% endblock %}
+{% block content %}
+<h2 class="medium text-center mb-5">📊 Monitoramento de Saúde</h2>
+
+<!-- FILTRO -->
+<div class="row mb-4">
+    <div class="col-md-4">
+        <select id="filtro" class="form-select" onchange="filtrar()">
+            <option value="hoje" {% if filtro == 'hoje' %}selected{% endif %}>Hoje</option>
+            <option value="semana" {% if filtro == 'semana' %}selected{% endif %}>Últimos 7 dias</option>
+            <option value="mes" {% if filtro == 'mes' %}selected{% endif %}>Último mês</option>
+        </select>
+    </div>
+    <div class="col-md-8 text-end">
+        <a href="{% url 'historico' %}?filtro={{ filtro }}" class="btn btn-primary">Ver Histórico Completo</a>
+        <a href="{% url 'exportar' %}" class="btn btn-success">Exportar CSV</a>
+    </div>
+</div>
+
+<!-- FORM ADICIONAR -->
+<div class="card mb-5 shadow-sm">
+    <div class="card-body">
+        <h4 class="card-title mb-4">➕ Adicionar Nova Medição</h4>
+        
+        <form method="post" action="{% url 'adicionar' %}">
+            {% csrf_token %}
+
+            <!-- Linha superior: todos os campos alinhados na mesma baseline -->
+            <div class="row g-3 align-items-end">
+
+                <div class="col-md-3">
+                    <label class="form-label">Turno *</label>
+                    {{ form.turno }}
+                    <div class="invalid-feedback">Por favor, selecione o turno.</div>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label">Pressão arterial (mmHg)</label>
+                    <div class="input-group">
+                        {{ form.pressao_sistolica }}
+                        <span class="input-group-text">/</span>
+                        {{ form.pressao_diastolica }}
+                    </div>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label">Glicemia (mg/dL)</label>
+                    {{ form.glicemia }}
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label">FC (bpm)</label>
+                    {{ form.batimentos }}
+                </div>
+
+                <div class="col-md-1">
+                    <label class="form-label">Sat (%)</label>
+                    {{ form.saturacao }}
+                </div>
+
+            </div>
+
+            <!-- Linha inferior: observação + data/hora -->
+            <div class="row g-3 mt-4">
+                <div class="col-md-8">
+                    <label class="form-label">Observação</label>
+                    {{ form.observacao }}
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label">Data e Hora</label>
+                    {{ form.data_hora }}
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-end mt-4">
+                <button type="submit" class="btn btn-success px-4 py-2">
+                    Adicionar Medição
+                </button>
+            </div>
+
+        </form>
+    </div>
+</div>
+
+<!-- TABELA ÚLTIMAS Medições -->
+<div class="card mb-4">
+    <div class="card-body">
+        <h4>📈 Últimas Medições</h4>
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th>Data/Hora</th>
+                    <th>Turno</th>
+                    <th>Pressão</th>
+                    <th>Glicose</th>
+                    <th>FC</th>
+                    <th>Sat</th>
+                    <th>Obs</th>
+                    <th>Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in medicoes %}
+                <tr class="{% if m.get_nivel_alerta == 'grave' %}alerta-grave{% elif m.get_nivel_alerta == 'medio' %}alerta-medio{% endif %}">
+                    <td>{{ m.data_hora|date:"d/m H:i" }}</td>
+                    <td><span class="badge bg-{% cycle 'primary' 'info' 'warning' 'danger' %}">{{ m.get_turno_display }}</span></td>
+                    <td>{% if m.pressao_sistolica %}{{ m.pressao_sistolica }}x{{ m.pressao_diastolica }}{% endif %}</td>
+                    <td>{{ m.glicemia }}</td>
+                    <td>{{ m.batimentos }}</td>
+                    <td>{{ m.saturacao }}%</td>
+                    <td>{{ m.observacao|truncatechars:30 }}</td>
+                    <td>
+                        <a href="#" class="btn btn-sm btn-warning" onclick="editar({{ m.pk }})">Editar</a>
+                        <a href="{% url 'excluir' m.pk %}" class="btn btn-sm btn-danger" onclick="return confirm('Você realmente deseja excluir?')">Excluir</a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="8" class="text-center">Nenhuma medição ainda. Adicione a primeira!</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- MODAL ADICIONAR/EDITAR  -->
+<div class="modal fade" id="modalForm" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalTitle">Adicionar Medição</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="modalFormContent" method="post">
+                    {% csrf_token %}
+                    <!-- Form fields serão injetados via JS -->
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+{% block extra_js %}
+<script>
+function filtrar() {
+    const filtro = document.getElementById('filtro').value;
+    window.location = `?filtro=${filtro}`;
+}
+
+function editar(pk) {
+    fetch(`/editar/${pk}/`)
+        .then(r => r.text())
+        .then(html => {
+            const target = document.getElementById('modalFormContent');
+            target.innerHTML = html;
+
+            const modal = new bootstrap.Modal(
+                document.getElementById('modalForm')
+            );
+            modal.show();
+
+            const form = target.querySelector('form');
+            form.onsubmit = function(e) {
+                e.preventDefault();
+
+                fetch(`/editar/${pk}/`, {
+                    method: 'POST',
+                    body: new FormData(form)
+                })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.success) {
+                        location.reload();
+                    }
+                })
+                .catch(err => {
+                    console.error(err);
+                    alert('Erro ao salvar');
+                });
+            };
+        });
+}
+</script>
+
+{% endblock %}

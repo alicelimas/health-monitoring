@@ -1,0 +1,52 @@
+<form method="post" action="{{ request.path }}">
+    {% csrf_token %}
+
+    <div class="row g-3 align-items-end">
+        <div class="col-md-3">
+            <label class="form-label">Turno *</label>
+            {{ form.turno }}
+        </div>
+
+        <div class="col-md-4">
+            <label class="form-label">Pressão arterial (mmHg)</label>
+            <div class="input-group">
+                {{ form.pressao_sistolica }}
+                <span class="input-group-text">/</span>
+                {{ form.pressao_diastolica }}
+            </div>
+        </div>
+
+        <div class="col-md-2">
+            <label class="form-label">Glicemia (mg/dL)</label>
+            {{ form.glicemia }}
+        </div>
+
+        <div class="col-md-2">
+            <label class="form-label">FC (bpm)</label>
+            {{ form.batimentos }}
+        </div>
+
+        <div class="col-md-1">
+            <label class="form-label">Sat (%)</label>
+            {{ form.saturacao }}
+        </div>
+    </div>
+
+    <div class="row g-3 mt-4">
+        <div class="col-md-8">
+            <label class="form-label">Observação</label>
+            {{ form.observacao }}
+        </div>
+
+        <div class="col-md-4">
+            <label class="form-label">Data e Hora</label>
+            {{ form.data_hora }}
+        </div>
+    </div>
+
+    <div class="d-flex justify-content-end mt-4">
+        <button type="submit" class="btn btn-primary px-4 py-2">
+            Salvar Alterações
+        </button>
+    </div>
+</form>

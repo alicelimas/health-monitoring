@@ -1,0 +1,72 @@
+{% extends 'monitoramento/base.html' %}  <!-- ajuste se for 'base.html' -->
+
+{% block title %}Histórico Completo - Monitoramento de Saúde{% endblock %}
+
+{% block content %}
+<h2 class="text-center mb-5">📋 Histórico Completo de Medições</h2>
+
+<div class="mb-4">
+    <a href="{% url 'dashboard' %}" class="btn btn-secondary">← Voltar ao Dashboard</a>
+</div>
+
+<!-- Filtro (igual ao dashboard) -->
+<div class="row mb-4">
+    <div class="col-md-4">
+        <select id="filtro" class="form-select" onchange="filtrar()">
+            <option value="hoje" {% if filtro == 'hoje' %}selected{% endif %}>Hoje</option>
+            <option value="semana" {% if filtro == 'semana' %}selected{% endif %}>Últimos 7 dias</option>
+            <option value="mes" {% if filtro == 'mes' %}selected{% endif %}>Último mês</option>
+            <option value="tudo" {% if filtro == 'tudo' %}selected{% endif %}>Tudo</option>
+        </select>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <h4>Todas as Medições</h4>
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th>Data/Hora</th>
+                    <th>Turno</th>
+                    <th>Pressão</th>
+                    <th>Glicose</th>
+                    <th>FC</th>
+                    <th>Sat</th>
+                    <th>Obs</th>
+                    <th>Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in medicoes %}
+                <tr class="{% if m.get_nivel_alerta == 'grave' %}alerta-grave{% elif m.get_nivel_alerta == 'medio' %}alerta-medio{% endif %}">
+                    <td>{{ m.data_hora|date:"d/m/Y H:i" }}</td>
+                    <td>{{ m.get_turno_display }}</td>
+                    <td>{% if m.pressao_sistolica %}{{ m.pressao_sistolica }} / {{ m.pressao_diastolica }}{% endif %}</td>
+                    <td>{{ m.glicemia }}</td>
+                    <td>{{ m.batimentos }}</td>
+                    <td>{{ m.saturacao }}%</td>
+                    <td>{{ m.observacao|truncatechars:40 }}</td>
+                    <td>
+                        <a href="#" class="btn btn-sm btn-warning" onclick="editar({{ m.pk }})">Editar</a>
+                        <a href="{% url 'excluir' m.pk %}" class="btn btn-sm btn-danger" onclick="return confirm('Excluir?')">Excluir</a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="8" class="text-center text-muted py-4">Nenhuma medição encontrada com o filtro atual.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function filtrar() {
+    const filtro = document.getElementById('filtro').value;
+    window.location = `?filtro=${filtro}`;
+}
+</script>
+{% endblock %}
